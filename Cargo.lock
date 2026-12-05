@@ -115,7 +115,7 @@ name = "ipcalc"
 version = "0.2.5"
 dependencies = [
  "serde_json",
- "wasip2",
+ "wasip2 2.0.2+wasi-0.2.12",
  "wstd",
 ]
 
@@ -249,7 +249,16 @@ version = "1.0.1+wasi-0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0562428422c63773dad2c345a1882263bbf4d65cf3f42e90921f787ef5ad58e7"
 dependencies = [
- "wit-bindgen",
+ "wit-bindgen 0.46.0",
+]
+
+[[package]]
+name = "wasip2"
+version = "2.0.2+wasi-0.2.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ad7eb71e168b7ad03817c21e86a33b3a30f776f9d4ec9a5ca8eceb6546026d63"
+dependencies = [
+ "wit-bindgen 0.64.0",
 ]
 
 [[package]]
@@ -257,6 +266,15 @@ name = "wit-bindgen"
 version = "0.46.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f17a85883d4e6d00e8a97c586de764dabcc06133f7f1d55dce5cdc070ad7fe59"
+dependencies = [
+ "bitflags",
+]
+
+[[package]]
+name = "wit-bindgen"
+version = "0.64.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d21697886cf446ab875ae73f86177a988995a70b3b64f630564bcfb5a332f8e1"
 dependencies = [
  "bitflags",
 ]
@@ -277,7 +295,7 @@ dependencies = [
  "itoa",
  "pin-project-lite",
  "slab",
- "wasip2",
+ "wasip2 1.0.1+wasi-0.2.4",
  "wstd-macro",
 ]
 
