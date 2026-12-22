@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const ME_NOTE = "Note: the Address below is my public IP. Remove it before sharing this prompt.\n\n";
-const TABS = ["explain", "inside", "summarize", "ipv6", "api"];
+const TABS = ["explain", "inside", "summarize", "owner", "ipv6", "api"];
 let resultTab = null; // the tab whose result is on screen
 
 function show(tab) {
@@ -47,7 +47,7 @@ function verdict(data) {
     const extra = get("Extra addresses in the supernet").join(", ");
     return { big: exact.join(", "), sub: `Exact summary. One route instead: ${sup} (${extra} extra addresses)`, tone: "" };
   }
-  return { big: data.title, sub: get("Type")[0] || data.kind || "", tone: "" };
+  return { big: data.title, sub: get("Type")[0] || data.kind || get("Location")[0] || "", tone: "" };
 }
 
 async function run(url, note = "") {
@@ -86,6 +86,10 @@ async function run(url, note = "") {
     );
   }
 
+  // Public addresses only: the server refuses the rest anyway.
+  $("ownerline").hidden = !["public", "global"].includes(data.kind);
+  $("ownerbtn").dataset.q = data.canonical || "";
+
   $("json").href = url;
   $("curl").textContent = `curl -s '${location.origin}${url}'`;
   $("prompt").value = note + data.prompt;
@@ -116,6 +120,13 @@ function summarize(list) {
   run(`/api/v1/summarize?${new URLSearchParams({ q: list })}`);
 }
 
+function owner(q) {
+  $("who").value = q;
+  const params = new URLSearchParams({ q });
+  go("owner", new URLSearchParams({ who: q }));
+  run(`/api/v1/owner?${params}`);
+}
+
 const submit = (id, fn) =>
   $(id).addEventListener("submit", (e) => {
     e.preventDefault();
@@ -124,6 +135,8 @@ const submit = (id, fn) =>
 submit("explain", () => explain($("q").value.trim(), $("split").value.trim()));
 submit("inside", () => contains($("net").value.trim(), $("ip").value.trim()));
 submit("summarize", () => summarize($("sum").value.trim()));
+submit("owner", () => owner($("who").value.trim()));
+$("ownerbtn").addEventListener("click", (e) => owner(e.currentTarget.dataset.q));
 // Ctrl/Cmd+Enter submits the textarea
 $("sum").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("summarize").requestSubmit();
@@ -135,7 +148,7 @@ $("me").addEventListener("click", () => {
 for (const b of document.querySelectorAll("button.ex")) {
   const d = b.dataset;
   b.addEventListener("click", () =>
-    d.net ? contains(d.net, d.ip) : d.sum ? summarize(d.sum) : explain(d.q || b.textContent, d.split || ""),
+    d.net ? contains(d.net, d.ip) : d.sum ? summarize(d.sum) : d.who ? owner(d.who) : explain(d.q || b.textContent, d.split || ""),
   );
 }
 $("copy").addEventListener("click", async () => {
@@ -159,4 +172,5 @@ const params = new URLSearchParams(location.search);
 if (params.get("q")) explain(params.get("q"), params.get("split") || "");
 else if (params.get("net")) contains(params.get("net"), params.get("ip") || "");
 else if (params.get("sum")) summarize(params.get("sum"));
+else if (params.get("who")) owner(params.get("who"));
 else show(location.hash.slice(1));

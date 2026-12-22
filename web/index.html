@@ -20,6 +20,7 @@
     <a role="tab" href="#explain" id="tab-explain" aria-controls="explain">Explain</a>
     <a role="tab" href="#inside" id="tab-inside" aria-controls="inside">Inside?</a>
     <a role="tab" href="#summarize" id="tab-summarize" aria-controls="summarize">Summarize</a>
+    <a role="tab" href="#owner" id="tab-owner" aria-controls="owner">Owner</a>
     <a role="tab" href="#ipv6" id="tab-ipv6" aria-controls="ipv6">IPv4 vs IPv6</a>
     <a role="tab" href="#api" id="tab-api" aria-controls="api">API</a>
   </nav>
@@ -70,6 +71,20 @@
     </p>
   </form>
 
+  <form id="owner" class="panel" role="tabpanel" aria-labelledby="tab-owner" autocomplete="off" hidden>
+    <label for="who">Public address or prefix</label>
+    <div class="row">
+      <input id="who" type="text" maxlength="64" spellcheck="false" autocapitalize="off" placeholder="8.8.8.8 or 2606:4700::1111" required>
+      <button type="submit">Look up</button>
+    </div>
+    <p class="note">ASN, provider, reverse DNS and approximate location. This server asks ipinfo.io, so the address you enter is sent there; private and reserved addresses are never sent.</p>
+    <p class="examples">e.g.
+      <button type="button" class="ex" data-who="8.8.8.8">8.8.8.8</button> ·
+      <button type="button" class="ex" data-who="1.1.1.0/24">1.1.1.0/24</button> ·
+      <button type="button" class="ex" data-who="2606:4700:4700::1111">2606:4700:4700::1111</button>
+    </p>
+  </form>
+
   <section id="out" aria-live="polite">
     <p id="err" class="err" hidden></p>
     <div id="result" hidden>
@@ -88,6 +103,7 @@
           <tbody id="subnets"></tbody>
         </table>
       </div>
+      <p id="ownerline" class="note" hidden><button type="button" id="ownerbtn" class="secondary">Who owns this address?</button> ASN, provider and location, looked up at ipinfo.io.</p>
       <p class="note apiline">This result from the API: <a id="json" href="#">JSON</a> · <code id="curl"></code></p>
       <details id="ai">
         <summary>Ask your own AI</summary>
@@ -129,6 +145,7 @@
         <tr><td class="v">/api/v1/calc?q=&lt;addr[/prefix]&gt;[&amp;split=&lt;n&gt;]</td><td>Explain an address or prefix, optionally split into /n subnets (first 256 listed)</td></tr>
         <tr><td class="v">/api/v1/contains?net=&lt;cidr&gt;&amp;ip=&lt;addr|cidr&gt;</td><td>Whether the address or subnet is inside the network</td></tr>
         <tr><td class="v">/api/v1/summarize?q=&lt;list&gt;</td><td>Exact summary and single supernet of up to 64 subnets (comma, space or newline separated)</td></tr>
+        <tr><td class="v">/api/v1/owner?q=&lt;addr[/prefix]&gt;</td><td>ASN, provider, reverse DNS and approximate location of a public address (from ipinfo.io; private and reserved addresses return 400)</td></tr>
         <tr><td class="v">/api/v1/me</td><td>Explain the IP you connect from</td></tr>
       </tbody>
     </table>
@@ -148,7 +165,7 @@ curl -s 'https://ipcalc.franzramadhan.dev/api/v1/summarize?q=10.0.0.0/24,10.0.1.
   </section>
 
   <footer>
-    <p>Nothing stored or logged · Wasm on a homelab · Sleeps 23:30 to 06:00 WIB</p>
+    <p>Nothing stored or logged · Owner lookups go to ipinfo.io · Wasm on a homelab · Sleeps 23:30 to 06:00 WIB</p>
     <p><a href="https://github.com/franzramadhan/ipcalc">Source</a> · <a href="https://franzramadhan.dev">franzramadhan.dev</a></p>
   </footer>
 </main>
