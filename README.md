@@ -11,7 +11,8 @@ to what you already know from IPv4. Live at
 
 It runs as a single WebAssembly component (`wasi:http/incoming-handler`,
 about 350 KB) in a Kubernetes pod with the runwasi wasmtime shim: no
-filesystem, no outbound network, about 6 MiB of memory.
+filesystem, about 6 MiB of memory. Its only outbound call is the **Owner**
+lookup to ipinfo.io.
 
 ## Features
 
@@ -20,6 +21,7 @@ filesystem, no outbound network, about 6 MiB of memory.
 | **Explain** | Any address with an optional prefix (`192.168.1.0/24`, `2001:db8::1/64`, `fe80::1%eth0`): network, range, mask and wildcard, address type, IPv6 compression rules, EUI-64, multicast scope, embedded IPv4. Optionally splits the block into smaller subnets (`10.0.0.0/22` into /24s, a /56 into /64s). **Explain my IP** does the same for the address you connect from. |
 | **Inside?** | Whether an address or subnet is inside a network, with the masking step a router does. Explains bigger prefixes and why IPv4 is never inside IPv6 (IPv4-mapped, NAT64). |
 | **Summarize** | Up to 64 subnets, IPv4, IPv6 or both: the exact minimal set of prefixes, the single supernet, and how many extra addresses the supernet would also cover. |
+| **Owner** | For a public address or prefix: ASN, provider, reverse DNS, anycast, approximate location and time zone, looked up live at [ipinfo.io](https://ipinfo.io). **Explain** shows a "Who owns this address?" button for public addresses. Private, reserved and documentation addresses are refused before anything is sent. |
 | **IPv4 vs IPv6** | Cheat sheet: each IPv4 habit and its IPv6 version. |
 | **API** | The JSON API behind the page (below). |
 
@@ -28,7 +30,8 @@ and **Ask your own AI** builds a prompt from the verified values, so an agent
 explains instead of recomputing (agents often get `::` and prefix
 boundaries wrong). Each result also shows the API call that produced it.
 
-Nothing you type is stored or logged. **Explain my IP** reads Cloudflare's
+Nothing you type is stored or logged. An Owner lookup sends that one address
+to ipinfo.io. **Explain my IP** reads Cloudflare's
 `CF-Connecting-IP` and shows it back to you only.
 
 ## API
@@ -40,6 +43,7 @@ Nothing you type is stored or logged. **Explain my IP** reads Cloudflare's
 | `/api/v1/calc?q=<addr[/prefix]>[&split=<n>]` | Explain an address or prefix; `split` lists the first 256 subnets of size /n |
 | `/api/v1/contains?net=<cidr>&ip=<addr\|cidr>` | `Result` fact `inside` or `outside` |
 | `/api/v1/summarize?q=<list>` | `Exact summary`, `Single supernet`, `Extra addresses in the supernet` (per family when mixed); list separated by commas, spaces or new lines |
+| `/api/v1/owner?q=<addr[/prefix]>` | `ASN`, `Provider`, `Reverse DNS`, `Anycast`, `Location`, `Coordinates`, `Time zone` (each only when known) for a public address; a prefix uses its network address. 400 for non-public input, 502 when ipinfo.io fails or rate limits |
 | `/api/v1/me` | `calc` for your own IP (only through Cloudflare, else 404) |
 | `/healthz` | `ok` |
 
@@ -52,6 +56,7 @@ Every answer has `title`, `facts[]` (`label`, `value`, `why`) and `prompt`.
 curl -s 'https://ipcalc.franzramadhan.dev/api/v1/calc?q=2001:db8::1/64' | jq '.facts[] | {label, value}'
 curl -s 'https://ipcalc.franzramadhan.dev/api/v1/contains?net=10.0.0.0/22&ip=10.0.1.77' | jq -r '.facts[] | select(.label == "Result").value'
 curl -s 'https://ipcalc.franzramadhan.dev/api/v1/summarize?q=10.0.0.0/24,10.0.1.0/24' | jq '.facts[1].value'
+curl -s 'https://ipcalc.franzramadhan.dev/api/v1/owner?q=8.8.8.8' | jq -r .title
 ```
 
 The public instance allows 60 API requests per 10 seconds per IP and sleeps

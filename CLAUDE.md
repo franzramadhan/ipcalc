@@ -11,8 +11,9 @@ edit `CLAUDE.md` only.
 |---|---|
 | `src/calc.rs` | parsing, IPv4/IPv6 facts, split, the AI prompt (`render_prompt`) |
 | `src/tools.rs` | containment check and route summarization |
+| `src/owner.rs` | `/api/v1/owner`: which public addresses may be looked up, and the facts from ipinfo.io's answer |
 | `src/lib.rs` | `route()`: HTTP routing as plain functions, testable natively; embeds `web/` with `include_str!` |
-| `src/main.rs` | wasm32-only glue (`wstd::http_server`) and response headers (CSP, nosniff, referrer) |
+| `src/main.rs` | wasm32-only glue (`wstd::http_server`), the ipinfo.io fetch, and response headers (CSP, nosniff, referrer) |
 | `web/` | `index.html`, `app.css`, `app.js`: no framework, no build step |
 | `build.sh` | wasm32-wasip1 build + wasmtime v36 proxy adapter, refuses WASI newer than 0.2.6 |
 
@@ -22,9 +23,12 @@ edit `CLAUDE.md` only.
   Do not move to `wasm32-wasip2`, bump `wasip2` past `=1.0.1`, or add a crate
   that pulls newer WASI imports until the shim moves (README, "WASI version").
   `build.sh` fails when an import is newer.
-- **No outbound I/O, no state.** The component reads nothing, stores nothing,
-  logs nothing and makes no network calls. `/api/v1/me` echoes
-  `CF-Connecting-IP` to the same visitor only. Keep it that way.
+- **One outbound call, no state.** The component reads nothing, stores
+  nothing and logs nothing. Its only network call is `/api/v1/owner` to
+  ipinfo.io, for public addresses only (`owner::target` refuses private,
+  reserved and documentation ranges before anything is sent), with short
+  timeouts. Do not add other outbound calls. `/api/v1/me` echoes
+  `CF-Connecting-IP` to the same visitor only.
 - **Explain, do not just compute.** Every fact has a `why`. New facts and
   tools add a `why` and questions for the AI prompt.
 - **Both families.** A feature works for IPv4 and IPv6, with tests for both,

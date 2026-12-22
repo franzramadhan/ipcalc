@@ -1,4 +1,5 @@
 pub mod calc;
+pub mod owner;
 pub mod tools;
 
 /// A response, independent of the HTTP library so routing is testable
@@ -39,11 +40,34 @@ pub fn route(method: &str, path: &str, query: Option<&str>, client_ip: Option<&s
             let q = query.and_then(|q| param(q, "q")).unwrap_or_default();
             answer(tools::summarize(&q), "public, max-age=86400")
         }
+        // main.rs answers valid lookups (wasm only, it needs the network);
+        // here only the input check, so the error path stays testable.
+        "/api/v1/owner" => match owner::target(&query.and_then(|q| param(q, "q")).unwrap_or_default()) {
+            Err(e) => json(400, "public, max-age=86400", serde_json::json!({"error": e})),
+            Ok(_) => json(501, "no-store", serde_json::json!({"error": "Owner lookups only run in the Wasm build."})),
+        },
         "/api/v1/me" => match client_ip {
             Some(ip) => answer(calc::calc(ip, None), "private, no-store"),
             None => json(404, "no-store", serde_json::json!({"error": "Your IP is only known through the public site."})),
         },
         _ => json(404, "public, max-age=300", serde_json::json!({"error": "Not found."})),
+    }
+}
+
+/// The address `/api/v1/owner` should look up, if the request is a valid one.
+pub fn owner_ip(path: &str, query: Option<&str>) -> Option<std::net::IpAddr> {
+    (path == "/api/v1/owner").then(|| owner::target(&query.and_then(|q| param(q, "q")).unwrap_or_default()).ok()).flatten()
+}
+
+/// Reply for a finished lookup: `fetched` is ipinfo.io's HTTP status and body,
+/// or Err when it could not be reached. Upstream failures are 502, never cached.
+pub fn owner_reply(ip: std::net::IpAddr, fetched: Result<(u16, String), ()>) -> Reply {
+    let r = fetched
+        .map_err(|_| "Could not reach the lookup service (ipinfo.io). Try again later.".to_string())
+        .and_then(|(status, body)| owner::answer(ip, status, &body));
+    match r {
+        Ok(v) => json(200, "public, max-age=86400", v),
+        Err(e) => json(502, "no-store", serde_json::json!({"error": e})),
     }
 }
 
@@ -114,6 +138,18 @@ mod tests {
         let r = route("GET", "/api/v1/summarize", Some("q=10.0.0.0%2F24%2C10.0.1.0%2F24"), None);
         assert!(r.body.contains("10.0.0.0/23"), "{}", r.body);
         assert_eq!(route("GET", "/api/v1/me", None, None).status, 404);
+        assert_eq!(route("GET", "/api/v1/owner", Some("q=10.0.0.1"), None).status, 400);
+        assert_eq!(route("GET", "/api/v1/owner", Some("q=fd00%3A%3A1"), None).status, 400);
+        assert_eq!(route("GET", "/api/v1/owner", Some("q=8.8.8.8"), None).status, 501);
+        assert_eq!(owner_ip("/api/v1/owner", Some("q=2606%3A4700%3A%3A1111")).unwrap().to_string(), "2606:4700::1111");
+        assert_eq!(owner_ip("/api/v1/owner", Some("q=192.168.0.1")), None);
+        assert_eq!(owner_ip("/api/v1/calc", Some("q=8.8.8.8")), None);
+        let ip = "8.8.8.8".parse().unwrap();
+        let r = owner_reply(ip, Ok((200, r#"{"org":"AS15169 Google LLC"}"#.into())));
+        assert_eq!((r.status, r.cache), (200, "public, max-age=86400"));
+        let r = owner_reply(ip, Err(()));
+        assert_eq!((r.status, r.cache), (502, "no-store"));
+        assert_eq!(owner_reply(ip, Ok((429, String::new()))).status, 502);
         let r = route("GET", "/api/v1/me", None, Some("2001:db8::1"));
         assert_eq!(r.status, 200);
         assert_eq!(r.cache, "private, no-store");
